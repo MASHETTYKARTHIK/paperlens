@@ -54,14 +54,24 @@ def render_upload_section(db: DatabaseManager, model_name: str):
         st.info("No recent uploads found.")
     else:
         for p in recent:
-            status = p['status']
-            icon = "⏳" if status == "processing" else "✅" if status == "completed" else "❌"
+            status = p['status'].upper() if p['status'] else "UNKNOWN"
+            icon = "⏳" if status == "PROCESSING" else "✅" if status == "COMPLETED" else "❌"
             
-            with st.expander(f"{icon} {p['filename']} ({p['createdAt'][:16]}) - {status.upper()}"):
-                if status == "processing":
+            with st.expander(f"{icon} {p['filename']} ({p['createdAt'][:16]}) - {status}"):
+                if status == "PROCESSING":
                     st.info("Still processing... click Refresh above to check.")
-                elif status == "completed":
-                    st.success(f"Title: {p['title']}")
-                    st.caption("You can view full details in the 'Search Library' tab.")
-                elif status == "error":
+                elif status == "COMPLETED":
+                    st.success(f"Title: {p['title'] or 'Unknown'}")
+                    
+                    if p.get('jsonContent'):
+                        import json
+                        try:
+                            data = json.loads(p['jsonContent'])
+                            st.json(data)
+                        except:
+                            st.write("Could not parse JSON output.")
+                            
+                    st.caption("You can also view this in the 'Search Library' tab.")
+                elif status in ("FAILED", "ERROR"):
                     st.error(f"Failed: {p['errorMessage']}")
+
