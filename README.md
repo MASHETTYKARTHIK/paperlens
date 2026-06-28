@@ -1,6 +1,22 @@
 # PaperLens Offline (PaperStruct AI)
 
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/)
+[![GitLab CI](https://img.shields.io/badge/GitLab-CI-orange)](.gitlab-ci.yml)
+
 An offline AI-powered research paper analyzer that extracts structured knowledge from academic papers and builds a searchable local knowledge base.
+
+## 📚 Documentation
+
+- [User Manual](USER_MANUAL.md) - How to run and use the application
+- [Agents Architecture](AGENTS.md) - Details on local LLM usage
+- [Contributing](CONTRIBUTING.md) - How to contribute to this repository
+- [Code of Conduct](CODE_OF_CONDUCT.md) - Community guidelines
+- [Security](SECURITY.md) - Security policies and reporting
+- [Changelog](CHANGELOG.md) - Version history
+
 
 ## 🚀 Overview
 

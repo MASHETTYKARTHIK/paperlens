@@ -6,17 +6,22 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional
 
 class DatabaseError(Exception):
+    """Exception raised for database-related errors."""
     pass
 
 class DatabaseManager:
-    def __init__(self, db_path: str = "paperlens.db"):
+    """Manages the SQLite database for PaperLens Offline."""
+
+    def __init__(self, db_path: str = "paperlens.db") -> None:
         self.db_path = db_path
         self.initialize_schema()
 
-    def get_connection(self):
+    def get_connection(self) -> sqlite3.Connection:
+        """Get a connection to the SQLite database."""
         return sqlite3.connect(self.db_path)
 
     def initialize_schema(self) -> None:
+        """Initialize the database schema if it doesn't exist."""
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()
@@ -72,7 +77,17 @@ class DatabaseManager:
         except sqlite3.Error as e:
             raise DatabaseError(f"Failed to initialize schema: {e}")
 
-    def create_paper_record(self, filename: str, filepath: str = None) -> str:
+    def create_paper_record(self, filename: str, filepath: Optional[str] = None) -> str:
+        """
+        Create a new paper record with PROCESSING status.
+        
+        Args:
+            filename (str): The name of the file.
+            filepath (Optional[str]): The path to the file.
+            
+        Returns:
+            str: The generated paper ID.
+        """
         try:
             paper_id = str(uuid.uuid4())
             created_at = datetime.now().isoformat()
@@ -89,6 +104,13 @@ class DatabaseManager:
             raise DatabaseError(f"Failed to create paper record: {e}")
             
     def update_paper_error(self, paper_id: str, error_message: str) -> None:
+        """
+        Update the status of a paper to FAILED and set the error message.
+        
+        Args:
+            paper_id (str): The ID of the paper.
+            error_message (str): The error message.
+        """
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()
@@ -111,6 +133,13 @@ class DatabaseManager:
             raise DatabaseError(f"Failed to update paper file path: {e}")
 
     def update_paper_success(self, paper_id: str, paper_data: Dict[str, Any]) -> None:
+        """
+        Update a paper record with successful extraction data.
+        
+        Args:
+            paper_id (str): The ID of the paper.
+            paper_data (Dict[str, Any]): The extracted data.
+        """
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()
@@ -150,6 +179,12 @@ class DatabaseManager:
             raise DatabaseError(f"Failed to save paper: {e}")
 
     def delete_paper(self, paper_id: str) -> None:
+        """
+        Delete a paper record from the database.
+        
+        Args:
+            paper_id (str): The ID of the paper.
+        """
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()
@@ -176,6 +211,12 @@ class DatabaseManager:
             raise DatabaseError(f"Failed to update paper flag: {e}")
 
     def get_dashboard_stats(self) -> Dict[str, Any]:
+        """
+        Get statistics for the dashboard.
+        
+        Returns:
+            Dict[str, Any]: A dictionary of dashboard statistics.
+        """
         stats = {
             "Total": 0,
             "COMPLETED": 0,
@@ -242,6 +283,15 @@ class DatabaseManager:
         return stats
 
     def get_recent_papers(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """
+        Get the most recent papers.
+        
+        Args:
+            limit (int): The maximum number of papers to return. Defaults to 10.
+            
+        Returns:
+            List[Dict[str, Any]]: A list of paper records.
+        """
         try:
             with self.get_connection() as conn:
                 conn.row_factory = sqlite3.Row

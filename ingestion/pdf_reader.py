@@ -1,16 +1,29 @@
-import fitz  # PyMuPDF
+import fitz  # type: ignore # PyMuPDF
 import re
 from typing import Optional
 
 class PDFExtractionError(Exception):
+    """Exception raised for errors during PDF extraction."""
     pass
 
 class PDFExtractor:
+    """A utility class for extracting and cleaning text from PDF files."""
+
     @staticmethod
     def extract_text(file_path: str, max_pages: int = 5) -> str:
         """
         Extract text from a PDF file using PyMuPDF.
         Optimized: Only extracts up to `max_pages` (Title, abstract, intro) to save CPU time.
+
+        Args:
+            file_path (str): The absolute or relative path to the PDF file.
+            max_pages (int, optional): The maximum number of pages to parse. Defaults to 5.
+
+        Returns:
+            str: The extracted and concatenated text from the pages.
+
+        Raises:
+            PDFExtractionError: If the file cannot be opened or parsed.
         """
         try:
             doc = fitz.open(file_path)
@@ -41,6 +54,15 @@ class PDFExtractor:
             
     @staticmethod
     def clean_text(text: str) -> str:
+        """
+        Clean the extracted raw text from PDF.
+        
+        Args:
+            text (str): The raw text extracted from the PDF.
+            
+        Returns:
+            str: The cleaned text.
+        """
         text = re.sub(r'\n{3,}', '\n\n', text)
         text = text.replace('\u200b', '')
         text = re.sub(r'(\w+)-\n(\w+)', r'\1\2', text)

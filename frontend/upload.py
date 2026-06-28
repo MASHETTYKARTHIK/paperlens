@@ -11,7 +11,8 @@ UPLOAD_DIR = "uploads"
 if not os.path.exists(UPLOAD_DIR):
     os.makedirs(UPLOAD_DIR)
 
-def render_upload_section(db: DatabaseManager, model_name: str, ollama_status: OllamaStatus | None = None):
+def render_upload_section(db: DatabaseManager, model_name: str, ollama_status: OllamaStatus | None = None) -> None:
+    """Render the PDF upload section of the dashboard."""
     if ollama_status is None:
         ollama_status = st.session_state.get("ollama_status")
 

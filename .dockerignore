@@ -1,0 +1,16 @@
+.git
+.gitignore
+.dockerignore
+.venv
+venv
+__pycache__
+*.pyc
+.idea
+.vscode
+.coverage
+.pytest_cache
+htmlcov
+.tox
+tests/
+paperlens.db
+uploads/

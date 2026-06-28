@@ -1,0 +1,128 @@
+image: python:3.10-slim
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  VENV_DIR: "$CI_PROJECT_DIR/.venv"
+
+cache:
+  paths:
+    - .cache/pip
+    - .venv/
+
+stages:
+  - format
+  - lint
+  - type-check
+  - security
+  - test
+
+before_script:
+  - apt-get update && apt-get install -y build-essential curl git
+  - python -m venv $VENV_DIR
+  - source $VENV_DIR/bin/activate
+  - pip install --upgrade pip
+  - pip install -r requirements.txt
+  - pip install -e .[dev]
+
+# ==============================================================================
+# Formatting
+# ==============================================================================
+
+black:
+  stage: format
+  script:
+    - black --check .
+  allow_failure: false
+
+ruff_format:
+  stage: format
+  script:
+    - ruff format --check .
+  allow_failure: false
+
+# ==============================================================================
+# Linting
+# ==============================================================================
+
+ruff_lint:
+  stage: lint
+  script:
+    - ruff check .
+  allow_failure: false
+
+flake8:
+  stage: lint
+  script:
+    - flake8 .
+  allow_failure: false
+
+pylint:
+  stage: lint
+  script:
+    - pylint **/*.py
+  allow_failure: true
+
+vulture:
+  stage: lint
+  script:
+    - vulture . --min-confidence 80
+  allow_failure: true
+
+# ==============================================================================
+# Type Checking
+# ==============================================================================
+
+mypy:
+  stage: type-check
+  script:
+    - mypy .
+  allow_failure: true
+
+# ==============================================================================
+# Security & Auditing
+# ==============================================================================
+
+bandit:
+  stage: security
+  script:
+    - bandit -r . -ll -ii -f html -o bandit-report.html || true
+    - bandit -r . -ll -ii
+  artifacts:
+    paths:
+      - bandit-report.html
+    expire_in: 1 week
+
+pip_audit:
+  stage: security
+  script:
+    - pip-audit
+
+semgrep:
+  stage: security
+  image: returntocorp/semgrep
+  variables:
+    SEMGREP_RULES: p/python
+  before_script: [] # override global before_script
+  script:
+    - semgrep ci --json --output semgrep-results.json
+  artifacts:
+    reports:
+      sast: semgrep-results.json
+    expire_in: 1 week
+  allow_failure: true
+
+# ==============================================================================
+# Testing
+# ==============================================================================
+
+pytest:
+  stage: test
+  script:
+    - pytest --cov=. --cov-report=xml --cov-report=term
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    expire_in: 1 week
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'

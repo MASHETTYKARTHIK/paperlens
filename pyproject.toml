@@ -1,0 +1,108 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paperlens-offline"
+version = "1.0.0"
+description = "Offline-first AI Research Paper Analyzer"
+authors = [
+    {name = "PaperLens Team", email = "team@paperlens.local"}
+]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "streamlit>=1.30.0",
+    "pymupdf>=1.23.0",
+    "pydantic>=2.5.0",
+    "ollama>=0.1.6",
+    "pandas>=2.1.0"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "ruff>=0.1.0",
+    "black>=23.0.0",
+    "mypy>=1.0.0",
+    "bandit>=1.7.5",
+    "flake8>=6.0.0",
+    "pylint>=3.0.0",
+    "vulture>=2.7",
+    "pyupgrade>=3.10.0",
+    "pre-commit>=3.3.0",
+    "pip-audit>=2.6.0"
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B", "SIM"]
+ignore = ["E501"] # Line length handled by black
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+include = '\.pyi?$'
+
+[tool.mypy]
+python_version = "3.10"
+strict = false
+ignore_missing_imports = true
+disallow_untyped_defs = false
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+show_error_codes = true
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --cov=. --cov-report=xml --cov-fail-under=30"
+testpaths = [
+    "tests",
+]
+pythonpath = [
+    "."
+]
+
+[tool.coverage.run]
+omit = [
+    "tests/*",
+    "*/__init__.py",
+    ".venv/*",
+    "venv/*"
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self.debug:",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "pass",
+    "except ImportError:"
+]
+
+[tool.setuptools.packages.find]
+exclude = ["tests*", "uploads*", "spdd*"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "venv", ".venv"]
+skips = ["B101"] # Skip assert checks for now
+
+[tool.pylint.master]
+ignore=["tests", "venv", ".venv"]
+
+[tool.pylint.messages_control]
+disable = [
+    "C0114", # missing-module-docstring
+    "C0115", # missing-class-docstring
+    "C0116", # missing-function-docstring
+    "R0903", # too-few-public-methods
+    "W0511", # fixme
+    "C0301", # line-too-long
+]

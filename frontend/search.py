@@ -251,7 +251,8 @@ def _render_paper_card(db: DatabaseManager, paper: Dict[str, Any]) -> None:
             st.code(paper.get("jsonContent") or "{}", language="json")
 
 
-def render_search_section(db: DatabaseManager):
+def render_search_section(db: DatabaseManager) -> None:
+    """Render the search dashboard for finding and filtering processed papers."""
     render_hero(
         "Search your local research library",
         "Filter, export, pin, and inspect structured metadata extracted from papers on this machine.",

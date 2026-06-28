@@ -1,13 +1,14 @@
 import streamlit as st
 import os
 import sys
+from typing import Any
 from dataclasses import replace
 
 # Ensure imports work regardless of where the script is run from
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from database.sqlite import DatabaseManager
-from ai.ollama_manager import DEFAULT_MODEL, detect_ollama_status
+from ai.ollama_manager import DEFAULT_MODEL, detect_ollama_status, OllamaStatus
 from frontend.upload import render_upload_section
 from frontend.search import render_search_section
 from frontend.styles.theme import inject_global_styles
@@ -40,7 +41,8 @@ st.sidebar.markdown(
 )
 
 @st.cache_data(ttl=15)
-def get_ollama_status():
+def get_ollama_status() -> Any:
+    """Retrieve the current status of the local Ollama instance."""
     return detect_ollama_status(DEFAULT_MODEL)
 
 
@@ -105,7 +107,8 @@ page = st.sidebar.radio("Navigation", ["Upload Paper", "Search Library"], label_
 
 # Initialize Database
 @st.cache_resource
-def get_database():
+def get_database() -> DatabaseManager:
+    """Initialize and return a cached DatabaseManager instance."""
     return DatabaseManager("paperlens.db")
 
 db = get_database()
