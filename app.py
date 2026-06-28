@@ -28,7 +28,6 @@ model_name = st.sidebar.text_input("Ollama Model Name", value="qwen2.5:3b")
 page = st.sidebar.radio("Navigation", ["Upload Paper", "Search Library"])
 
 # Initialize Database
-@st.cache_resource
 def get_database():
     return DatabaseManager("paperlens.db")
 

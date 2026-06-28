@@ -31,16 +31,32 @@ class LLMExtractor:
         system_prompt = (
             "You are an expert academic research assistant. Your task is to extract "
             "structured information from the provided research paper text and output ONLY valid JSON. "
-            "Do not output markdown, explanations, or any text other than the JSON object."
+            "Do NOT output JSON schema. Output an actual JSON data object with the extracted values."
         )
         
-        schema_json = PaperExtractionSchema.model_json_schema()
+        example_json = {
+            "title": "Extracted title here",
+            "authors": ["Author 1", "Author 2"],
+            "year": 2023,
+            "domain": "Computer Science",
+            "summary": "Brief summary of the paper...",
+            "keywords": ["keyword1", "keyword2"],
+            "datasets": ["Dataset 1"],
+            "algorithms": ["Algorithm 1"],
+            "problem_statement": "The main problem addressed...",
+            "methodology": "The methodology used...",
+            "results": "The main results...",
+            "limitations": "Any limitations...",
+            "future_work": "Suggested future work..."
+        }
         
         user_prompt = f"""
-        Extract the following fields from the research paper text.
-        Your response MUST be a JSON object conforming to this schema:
+        Extract the required fields from the research paper text below.
+        Your response MUST be a single JSON object with exactly the keys shown in the example.
+        If information is missing from the text, use an empty string or empty list.
         
-        {json.dumps(schema_json, indent=2)}
+        Example Output Format:
+        {json.dumps(example_json, indent=2)}
         
         Research Paper Text:
         ---

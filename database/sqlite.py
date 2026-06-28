@@ -35,6 +35,17 @@ class DatabaseManager:
                     )
                 ''')
                 
+                # Migration: Add status, filename, errorMessage if they don't exist
+                cursor.execute("PRAGMA table_info(Papers)")
+                columns = [info[1] for info in cursor.fetchall()]
+                
+                if 'status' not in columns:
+                    cursor.execute("ALTER TABLE Papers ADD COLUMN status TEXT DEFAULT 'completed'")
+                if 'filename' not in columns:
+                    cursor.execute("ALTER TABLE Papers ADD COLUMN filename TEXT DEFAULT 'Unknown'")
+                if 'errorMessage' not in columns:
+                    cursor.execute("ALTER TABLE Papers ADD COLUMN errorMessage TEXT")
+                
                 # Create Keywords table
                 cursor.execute('''
                     CREATE TABLE IF NOT EXISTS Keywords (
@@ -66,30 +77,56 @@ class DatabaseManager:
         except sqlite3.Error as e:
             raise DatabaseError(f"Failed to initialize schema: {e}")
 
-    def save_paper(self, paper_data: Dict[str, Any]) -> str:
+    def create_paper_record(self, filename: str) -> str:
+        """Create a placeholder record for a paper that is about to be processed."""
         try:
             paper_id = str(uuid.uuid4())
             created_at = datetime.now().isoformat()
             
             with self.get_connection() as conn:
                 cursor = conn.cursor()
+                cursor.execute('''
+                    INSERT INTO Papers (id, filename, status, createdAt)
+                    VALUES (?, ?, ?, ?)
+                ''', (paper_id, filename, "processing", created_at))
+                conn.commit()
+            return paper_id
+        except sqlite3.Error as e:
+            raise DatabaseError(f"Failed to create paper record: {e}")
+            
+    def update_paper_error(self, paper_id: str, error_message: str) -> None:
+        """Mark a paper as failed."""
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute('''
+                    UPDATE Papers SET status = 'error', errorMessage = ? WHERE id = ?
+                ''', (error_message, paper_id))
+                conn.commit()
+        except sqlite3.Error as e:
+            raise DatabaseError(f"Failed to update paper error: {e}")
+
+    def update_paper_success(self, paper_id: str, paper_data: Dict[str, Any]) -> None:
+        """Update a paper record with successfully extracted data."""
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
                 
                 authors_str = json.dumps(paper_data.get('authors', []))
                 json_content = json.dumps(paper_data)
                 
-                # Insert into Papers
                 cursor.execute('''
-                    INSERT INTO Papers (id, title, authors, year, domain, summary, jsonContent, createdAt)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    UPDATE Papers 
+                    SET title = ?, authors = ?, year = ?, domain = ?, summary = ?, jsonContent = ?, status = 'completed'
+                    WHERE id = ?
                 ''', (
-                    paper_id,
                     paper_data.get('title', ''),
                     authors_str,
                     paper_data.get('year', 0),
                     paper_data.get('domain', ''),
                     paper_data.get('summary', ''),
                     json_content,
-                    created_at
+                    paper_id
                 ))
                 
                 # Insert Keywords
@@ -105,10 +142,29 @@ class DatabaseManager:
                     cursor.execute('INSERT INTO Algorithms (paperId, algorithmName) VALUES (?, ?)', (paper_id, algo))
                     
                 conn.commit()
-            
-            return paper_id
         except sqlite3.Error as e:
             raise DatabaseError(f"Failed to save paper: {e}")
+
+    def save_paper(self, paper_data: Dict[str, Any]) -> str:
+        """Legacy method for synchronous saving (optional fallback)."""
+        paper_id = self.create_paper_record(paper_data.get('title', 'Unknown.pdf'))
+        self.update_paper_success(paper_id, paper_data)
+        return paper_id
+
+    def get_recent_papers(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get recently uploaded papers for the status dashboard."""
+        try:
+            with self.get_connection() as conn:
+                conn.row_factory = sqlite3.Row
+                cursor = conn.cursor()
+                cursor.execute('''
+                    SELECT id, filename, status, createdAt, title, errorMessage 
+                    FROM Papers 
+                    ORDER BY createdAt DESC LIMIT ?
+                ''', (limit,))
+                return [dict(row) for row in cursor.fetchall()]
+        except sqlite3.Error as e:
+            raise DatabaseError(f"Failed to fetch recent papers: {e}")
 
     def search_papers(self, query: Dict[str, Any]) -> List[Dict[str, Any]]:
         try:
@@ -116,7 +172,8 @@ class DatabaseManager:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
                 
-                base_query = "SELECT DISTINCT p.* FROM Papers p"
+                # Only search successfully processed papers
+                base_query = "SELECT DISTINCT p.* FROM Papers p WHERE p.status = 'completed'"
                 joins = []
                 conditions = []
                 params = []
@@ -155,9 +212,9 @@ class DatabaseManager:
                 
                 final_query = base_query
                 if joins:
-                    final_query += " " + " ".join(joins)
+                    final_query = "SELECT DISTINCT p.* FROM Papers p " + " ".join(joins) + " WHERE p.status = 'completed'"
                 if conditions:
-                    final_query += " WHERE " + " AND ".join(conditions)
+                    final_query += " AND " + " AND ".join(conditions)
                     
                 cursor.execute(final_query, params)
                 rows = cursor.fetchall()

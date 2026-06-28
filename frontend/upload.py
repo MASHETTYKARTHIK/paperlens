@@ -1,52 +1,67 @@
 import streamlit as st
 import os
-import tempfile
-from ingestion.pdf_reader import PDFExtractor
-from processing.chunker import TextChunker
-from ai.extractor import LLMExtractor
 from database.sqlite import DatabaseManager
+from processing.worker import start_background_job
+
+# Ensure uploads directory exists
+UPLOAD_DIR = "uploads"
+if not os.path.exists(UPLOAD_DIR):
+    os.makedirs(UPLOAD_DIR)
 
 def render_upload_section(db: DatabaseManager, model_name: str):
     st.header("Upload Research Paper")
+    
+    st.markdown("Upload a paper. It will process in the background, so you can safely navigate away!")
     
     uploaded_file = st.file_uploader("Choose a PDF file", type="pdf")
     
     if uploaded_file is not None:
         if st.button("Process Paper"):
-            with st.spinner("Extracting and processing..."):
-                try:
-                    # Save uploaded file temporarily
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
-                        tmp_file.write(uploaded_file.getvalue())
-                        tmp_path = tmp_file.name
-                        
-                    # 1. Extract Text
-                    st.text("📝 Extracting text from PDF...")
-                    raw_text = PDFExtractor.extract_text(tmp_path)
-                    clean_text = PDFExtractor.clean_text(raw_text)
+            try:
+                # 1. Create a processing record in DB
+                filename = uploaded_file.name
+                paper_id = db.create_paper_record(filename)
+                
+                # 2. Save file permanently for background worker
+                file_path = os.path.join(UPLOAD_DIR, f"{paper_id}.pdf")
+                with open(file_path, "wb") as f:
+                    f.write(uploaded_file.getvalue())
                     
-                    # 2. Chunk Text
-                    st.text("✂️ Chunking text...")
-                    chunks = TextChunker.chunk_text(clean_text)
-                    
-                    # 3. LLM Extraction
-                    st.text(f"🧠 Extracting metadata using local LLM ({model_name})...")
-                    st.caption("This may take a few minutes depending on your CPU.")
-                    extractor = LLMExtractor(model_name=model_name)
-                    extracted_data = extractor.extract_metadata(chunks)
-                    
-                    # 4. Save to DB
-                    st.text("💾 Saving to database...")
-                    paper_id = db.save_paper(extracted_data)
-                    
-                    # Cleanup
-                    os.unlink(tmp_path)
-                    
-                    st.success(f"Paper processed and saved successfully! (ID: {paper_id})")
-                    
-                    # Preview extracted data
-                    with st.expander("View Extracted Metadata", expanded=True):
-                        st.json(extracted_data)
-                        
-                except Exception as e:
-                    st.error(f"Error processing paper: {str(e)}")
+                # 3. Start background job
+                start_background_job(paper_id, file_path, model_name, db.db_path)
+                
+                st.success(f"Job started for '{filename}'. It is processing in the background.")
+                
+                # Clear the uploader visually by tricking Streamlit, but Streamlit uploader is hard to clear.
+                # The user can just ignore it or upload another.
+                
+            except Exception as e:
+                st.error(f"Error starting job: {str(e)}")
+                
+    st.markdown("---")
+    
+    col1, col2 = st.columns([0.8, 0.2])
+    with col1:
+        st.subheader("Recent Uploads Status")
+    with col2:
+        if st.button("🔄 Refresh"):
+            st.rerun()
+            
+    # Fetch recent papers
+    recent = db.get_recent_papers(limit=10)
+    
+    if not recent:
+        st.info("No recent uploads found.")
+    else:
+        for p in recent:
+            status = p['status']
+            icon = "⏳" if status == "processing" else "✅" if status == "completed" else "❌"
+            
+            with st.expander(f"{icon} {p['filename']} ({p['createdAt'][:16]}) - {status.upper()}"):
+                if status == "processing":
+                    st.info("Still processing... click Refresh above to check.")
+                elif status == "completed":
+                    st.success(f"Title: {p['title']}")
+                    st.caption("You can view full details in the 'Search Library' tab.")
+                elif status == "error":
+                    st.error(f"Failed: {p['errorMessage']}")

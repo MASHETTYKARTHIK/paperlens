@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 
 class PaperExtractionSchema(BaseModel):
@@ -15,3 +15,13 @@ class PaperExtractionSchema(BaseModel):
     results: str = Field(default="", description="The main results of the paper")
     limitations: str = Field(default="", description="Any limitations mentioned in the paper")
     future_work: str = Field(default="", description="Future work suggested by the paper")
+
+    @field_validator('year', mode='before')
+    @classmethod
+    def parse_year(cls, v):
+        if v == "" or v is None:
+            return 0
+        try:
+            return int(v)
+        except ValueError:
+            return 0
